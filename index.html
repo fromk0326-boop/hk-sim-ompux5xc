@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>役員報酬シミュレーター</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; background: #f5f7fa; color: #333; }
+  .container { max-width: 900px; margin: 30px auto; padding: 20px; }
+  h1 { font-size: 1.4rem; font-weight: 700; color: #1a1a2e; margin-bottom: 4px; }
+  .subtitle { font-size: 0.82rem; color: #888; margin-bottom: 24px; }
+
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); padding: 24px; margin-bottom: 20px; }
+  .card h2 { font-size: 0.9rem; font-weight: 700; color: #555; margin-bottom: 16px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .input-group label { display: block; font-size: 0.82rem; color: #666; margin-bottom: 6px; }
+  .input-group .hint { font-size: 0.75rem; color: #aaa; margin-top: 3px; }
+  .input-row { display: flex; align-items: center; gap: 10px; }
+  .input-row input[type=range] { flex: 1; accent-color: #4f7ef8; }
+  .input-row .val { font-size: 1rem; font-weight: 700; color: #4f7ef8; width: 70px; text-align: right; }
+  input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; }
+
+  .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .result-box { border-radius: 10px; padding: 14px 16px; }
+  .result-box.blue  { background: #eef2ff; }
+  .result-box.green { background: #edfaf1; }
+  .result-box.red   { background: #fff0f0; }
+  .result-box.gray  { background: #f5f5f5; }
+  .result-box.dark  { background: #1a1a2e; color: #fff; }
+  .result-box .label { font-size: 0.78rem; color: #777; margin-bottom: 4px; }
+  .result-box.dark .label { color: #aaa; }
+  .result-box .amount { font-size: 1.3rem; font-weight: 800; color: #333; }
+  .result-box.blue .amount  { color: #4f7ef8; }
+  .result-box.green .amount { color: #27ae60; }
+  .result-box.red .amount   { color: #e74c3c; }
+  .result-box.dark .amount  { color: #7ec8e3; }
+  .result-box .sub { font-size: 0.75rem; color: #aaa; margin-top: 2px; }
+  .result-box.dark .sub { color: #888; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  thead th { background: #1a1a2e; color: #fff; padding: 9px 12px; text-align: right; font-weight: 600; }
+  thead th:first-child { text-align: left; }
+  tbody tr:nth-child(even) { background: #f9f9ff; }
+  tbody td { padding: 9px 12px; text-align: right; border-bottom: 1px solid #eee; }
+  tbody td:first-child { text-align: left; color: #555; }
+  tbody tr.highlight { background: #fffbe6 !important; font-weight: 700; }
+  tbody tr.highlight td { color: #c0392b; }
+
+  .note { font-size: 0.76rem; color: #999; margin-top: 12px; line-height: 1.6; }
+  .badge { display: inline-block; background: #fffbe6; color: #c0392b; border: 1px solid #f9ca24; border-radius: 4px; font-size: 0.72rem; padding: 1px 6px; margin-left: 6px; }
+  .divider { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>役員報酬シミュレーター</h1>
+  <p class="subtitle">個人の手取り・法人の税負担を一括確認（東京都・中小法人・40歳未満・配偶者なし前提）</p>
+
+  <div class="card">
+    <h2>入力条件</h2>
+    <div class="inputs">
+      <div class="input-group">
+        <label>月額役員報酬</label>
+        <div class="input-row">
+          <input type="range" id="salary" min="50" max="200" step="5" value="120">
+          <span class="val" id="salaryVal">120万円</span>
+        </div>
+        <div class="hint">50〜200万円の範囲で調整</div>
+      </div>
+      <div class="input-group">
+        <label>法人の役員報酬・社保支払前の利益（年額）</label>
+        <div class="input-row">
+          <input type="range" id="profit" min="1000" max="8000" step="100" value="4000">
+          <span class="val" id="profitVal">4,000万円</span>
+        </div>
+        <div class="hint">役員報酬・会社負担社保を差し引く前の金額</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>現在の設定での結果</h2>
+    <div class="result-grid" id="resultGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>役員報酬額別 比較表</h2>
+    <table id="compTable"></table>
+    <p class="note">
+      ※ 法人税実効税率：年800万以下 約22%、超 約34%（東京都中小法人）<br>
+      ※ 社保は協会けんぽ東京2024年度（健保4.985%・厚年9.15%）、健保上限139万・厚年上限65万<br>
+      ※ 所得税・住民税は給与所得控除・基礎控除48万のみ考慮（生命保険料控除等は未考慮）
+    </p>
+  </div>
+</div>
+
+<script>
+function fmt(n) {
+  return Math.round(n).toLocaleString() + '万円';
+}
+function fmtM(n) {
+  return Math.round(n * 10) / 10 + '万円';
+}
+
+function calcPersonal(monthly) {
+  const annual = monthly * 12;
+  // 給与所得控除
+  let ded;
+  if (annual <= 162.5) ded = 55;
+  else if (annual <= 180) ded = annual * 0.4 - 10;
+  else if (annual <= 360) ded = annual * 0.3 + 8;
+  else if (annual <= 660) ded = annual * 0.2 + 44;
+  else if (annual <= 850) ded = annual * 0.1 + 110;
+  else ded = 195;
+  const kyuyo = annual - ded;
+
+  // 社保本人
+  const kenpoHyo = Math.min(monthly, 139);
+  const koseiHyo = Math.min(monthly, 65);
+  const syahoMonthly = kenpoHyo * 0.04985 + koseiHyo * 0.0915;
+  const syahoAnnual = syahoMonthly * 12;
+
+  // 課税所得
+  const kaso = Math.max(0, kyuyo - syahoAnnual - 48);
+
+  // 所得税
+  let tax;
+  if (kaso <= 195) tax = kaso * 0.05;
+  else if (kaso <= 330) tax = kaso * 0.10 - 9.75;
+  else if (kaso <= 695) tax = kaso * 0.20 - 42.75;
+  else if (kaso <= 900) tax = kaso * 0.23 - 63.6;
+  else if (kaso <= 1800) tax = kaso * 0.33 - 153.6;
+  else if (kaso <= 4000) tax = kaso * 0.40 - 279.6;
+  else tax = kaso * 0.45 - 479.6;
+
+  const fukko = tax * 0.021;
+  const juminzei = kaso * 0.10 + 0.5;
+  const totalTax = tax + fukko + juminzei;
+  const tedori = annual - syahoAnnual - totalTax;
+
+  return {
+    syahoMonthly: syahoMonthly,
+    syahoAnnual: syahoAnnual,
+    taxAnnual: totalTax,
+    taxMonthly: totalTax / 12,
+    tedoriAnnual: tedori,
+    tedoriMonthly: tedori / 12,
+  };
+}
+
+function calcCorp(monthly, profitBefore) {
+  // 会社負担社保（本人と同額）
+  const kenpoHyo = Math.min(monthly, 139);
+  const koseiHyo = Math.min(monthly, 65);
+  const syahoMonthly = kenpoHyo * 0.04985 + koseiHyo * 0.0915;
+  const syahoAnnual = syahoMonthly * 12;
+
+  const hoshuAnnual = monthly * 12;
+  const houjinRieki = profitBefore - hoshuAnnual - syahoAnnual;
+
+  // 法人税実効税率（東京都中小法人近似）
+  let corpTax;
+  if (houjinRieki <= 0) {
+    corpTax = 0;
+  } else if (houjinRieki <= 800) {
+    corpTax = houjinRieki * 0.22;
+  } else {
+    corpTax = 800 * 0.22 + (houjinRieki - 800) * 0.34;
+  }
+
+  const ryuho = Math.max(0, houjinRieki - corpTax);
+
+  return {
+    syahoAnnual: syahoAnnual,
+    syahoMonthly: syahoMonthly,
+    houjinRieki: houjinRieki,
+    corpTax: corpTax,
+    ryuho: ryuho,
+  };
+}
+
+function render() {
+  const monthly = +document.getElementById('salary').value;
+  const profitBefore = +document.getElementById('profit').value;
+  document.getElementById('salaryVal').textContent = monthly + '万円';
+  document.getElementById('profitVal').textContent = profitBefore.toLocaleString() + '万円';
+
+  const p = calcPersonal(monthly);
+  const c = calcCorp(monthly, profitBefore);
+
+  // 総負担（個人税+個人社保+会社社保+法人税）
+  const totalBurden = p.taxAnnual + p.syahoAnnual + c.syahoAnnual + c.corpTax;
+  // 総取り（手取り+法人留保）
+  const totalKeep = p.tedoriAnnual + c.ryuho;
+
+  const grid = document.getElementById('resultGrid');
+  grid.innerHTML = `
+    <div class="result-box blue">
+      <div class="label">個人 手取り（月）</div>
+      <div class="amount">${fmtM(p.tedoriMonthly)}</div>
+      <div class="sub">年 ${fmt(p.tedoriAnnual)}</div>
+    </div>
+    <div class="result-box green">
+      <div class="label">法人 課税後留保</div>
+      <div class="amount">${fmt(c.ryuho)}</div>
+      <div class="sub">法人利益 ${fmt(c.houjinRieki)} → 税後</div>
+    </div>
+    <div class="result-box dark">
+      <div class="label">手取り＋留保（合計）</div>
+      <div class="amount">${fmt(totalKeep)}</div>
+      <div class="sub">個人＋法人で使える金額</div>
+    </div>
+    <div class="result-box red">
+      <div class="label">個人 税金（年）</div>
+      <div class="amount">${fmt(p.taxAnnual)}</div>
+      <div class="sub">所得税＋住民税</div>
+    </div>
+    <div class="result-box red">
+      <div class="label">社保合計（年）</div>
+      <div class="amount">${fmt(p.syahoAnnual + c.syahoAnnual)}</div>
+      <div class="sub">個人${fmt(p.syahoAnnual)} ＋ 会社${fmt(c.syahoAnnual)}</div>
+    </div>
+    <div class="result-box red">
+      <div class="label">法人税（年）</div>
+      <div class="amount">${fmt(c.corpTax)}</div>
+      <div class="sub">法人利益 ${fmt(c.houjinRieki)} に課税</div>
+    </div>
+  `;
+
+  // 比較表
+  const steps = [80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180];
+  let html = `<thead><tr>
+    <th>月額</th>
+    <th>手取り/月</th>
+    <th>個人税（年）</th>
+    <th>社保合計（年）</th>
+    <th>法人利益</th>
+    <th>法人税</th>
+    <th>法人留保</th>
+    <th>手取り+留保</th>
+  </tr></thead><tbody>`;
+
+  let bestTotalKeep = -Infinity, bestM = 120;
+  steps.forEach(m => {
+    const pp = calcPersonal(m);
+    const cc = calcCorp(m, profitBefore);
+    const tk = pp.tedoriAnnual + cc.ryuho;
+    if (tk > bestTotalKeep) { bestTotalKeep = tk; bestM = m; }
+  });
+
+  steps.forEach(m => {
+    const pp = calcPersonal(m);
+    const cc = calcCorp(m, profitBefore);
+    const tk = pp.tedoriAnnual + cc.ryuho;
+    const isCurrent = m === monthly;
+    const isBest = m === bestM;
+    const cls = isCurrent ? 'highlight' : '';
+    const badge = isBest ? '<span class="badge">合計最大</span>' : '';
+    const cur = isCurrent ? ' ◀' : '';
+    html += `<tr class="${cls}">
+      <td>${m}万${badge}${cur}</td>
+      <td>${fmtM(pp.tedoriMonthly)}</td>
+      <td>${fmt(pp.taxAnnual)}</td>
+      <td>${fmt(pp.syahoAnnual + cc.syahoAnnual)}</td>
+      <td>${cc.houjinRieki > 0 ? fmt(cc.houjinRieki) : '<span style="color:#e74c3c">赤字</span>'}</td>
+      <td>${fmt(cc.corpTax)}</td>
+      <td>${fmt(cc.ryuho)}</td>
+      <td>${fmt(tk)}</td>
+    </tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('compTable').innerHTML = html;
+}
+
+document.getElementById('salary').addEventListener('input', render);
+document.getElementById('profit').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>
